@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Corazón Real Mágico 💗✨</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/handpose@latest"></script>
+  <style>
+    body, html {
+      margin: 0; padding: 0;
+      height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #4b0082, #000814);
+      font-family: 'Segoe UI', sans-serif;
+      color: #ffb6c1;
+      touch-action: none;
+    }
+    h1 {
+      position: absolute;
+      top: 30px; left: 0; right: 0;
+      text-align: center;
+      font-size: 2.4rem;
+      margin: 0;
+      text-shadow: 0 0 30px #ff69b4, 0 0 60px #ff1493;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .container {
+      position: relative;
+      width: 100%; height: 100%;
+    }
+    #video {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: none; /* ¡OCULTO! No se ve la cámara */
+    }
+    #canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+    #info {
+      position: absolute;
+      bottom: 25px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,105,180,0.18);
+      backdrop-filter: blur(12px);
+      padding: 14px 30px;
+      border-radius: 60px;
+      font-size: 1.15rem;
+      z-index: 10;
+      box-shadow: 0 6px 25px rgba(255,20,147,0.3);
+      border: 1px solid rgba(255,182,193,0.4);
+    }
+    .particle {
+      position: absolute;
+      width: 5px; height: 5px;
+      background: radial-gradient(circle, #ff69b4, #ff1493 70%, transparent);
+      border-radius: 50%;
+      pointer-events: none;
+      box-shadow: 0 0 15px #ff69b4, 0 0 30px #ff1493;
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Corazón Real 💗</h1>
+
+<div class="container">
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+  <div id="info">Cargando magia... 🌹</div>
+</div>
+
+<script>
+// ────────────────────────────────────────────────
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const info = document.getElementById('info');
+
+let model = null;
+let size = 1.3;
+let targetSize = 1.3;
+let prevDistance = null;
+let frameSkip = 0;
+
+const colors = ['#ff69b4', '#ff85c0', '#ff1493', '#c71585', '#db7093', '#ffb6c1', '#ffc0cb'];
+
+async function setupCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    video.srcObject = stream;
+    return new Promise(r => video.onloadedmetadata = r);
+  } catch (e) {
+    info.textContent = "Error cámara: " + e.message;
+    throw e;
+  }
+}
+
+function createParticle(x, y) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  p.style.left = x + 'px';
+  p.style.top = y + 'px';
+  document.body.appendChild(p);
+  setTimeout(() => {
+    p.style.transition = 'all 3s ease-out';
+    p.style.opacity = 0.9;
+    p.style.transform = `translate(${Math.random()*200-100}px, ${Math.random()* -150 -50}px) scale(${1 + Math.random()*2})`;
+  }, 20);
+  setTimeout(() => p.remove(), 3500);
+}
+
+function drawRealisticHeart(x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  
+  const time = Date.now() * 0.002;
+  const beat = Math.sin(time * 3) * 0.06 + Math.sin(time * 1.5) * 0.04; // latido natural
+  
+  const density = 18;
+  const radius = 130;
+  
+  for (let i = 0; i < 360; i += density) {
+    for (let r = 0; r < radius; r += 7) {
+      const angle = i * Math.PI / 180;
+      const heartX = 16 * Math.pow(Math.sin(angle), 3);
+      const heartY = -(13 * Math.cos(angle) - 5 * Math.cos(2*angle) - 2 * Math.cos(3*angle) - Math.cos(4*angle));
+      
+      const px = heartX * (r / radius) * 4.5;
+      const py = heartY * (r / radius) * 4.5;
+      
+      if (Math.hypot(px, py) < radius * 1.08) {
+        const distFromCenter = Math.hypot(px, py) / radius;
+        const glow = 1 - distFromCenter;
+        
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.globalAlpha = 0.65 + glow * 0.35 + Math.random() * 0.15;
+        const dotSize = 3.5 + glow * 2.5 + Math.random() * 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py + beat * 30, dotSize, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+  
+  // Brillo interno realista
+  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 120);
+  grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(0.4, 'rgba(255,105,180,0.4)');
+  grad.addColorStop(1, 'rgba(255,20,147,0)');
+  ctx.fillStyle = grad;
+  ctx.globalAlpha = 0.7 + Math.sin(time * 2) * 0.15;
+  ctx.beginPath();
+  ctx.arc(0, 0, 110 + beat * 40, 0, Math.PI*2);
+  ctx.fill();
+  
+  ctx.restore();
+}
+
+async function detect() {
+  if (!model) return;
+  
+  frameSkip = (frameSkip + 1) % 3; // cada 3 frames para mejor rendimiento móvil
+  if (frameSkip !== 0) {
+    requestAnimationFrame(detect);
+    return;
+  }
+  
+  const predictions = await model.estimateHands(video);
+  
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(0, 0, 10, 0.15)'; // fade suave
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  const cw = canvas.width;
+  const ch = canvas.height;
+  const centerX = cw / 2;
+  const centerY = ch / 2 - 20;
+  
+  drawRealisticHeart(centerX, centerY, size);
+  
+  if (predictions.length > 0) {
+    const hand = predictions[0];
+    const landmarks = hand.landmarks;
+    
+    const thumb = landmarks[4];
+    const index = landmarks[8];
+    
+    const distance = Math.hypot(thumb[0] - index[0], thumb[1] - index[1]);
+    
+    if (prevDistance !== null) {
+      let openness = (distance - 30) / 150;
+      openness = Math.max(0.1, Math.min(1.5, openness));
+      targetSize = 0.7 + openness * 2.4;
+      
+      // Partículas cuando abre mucho (efecto mágico)
+      if (openness > 1.05 && Math.random() < 0.4) {
+        const midX = (thumb[0] + index[0]) / 2 * (cw / video.videoWidth);
+        const midY = (thumb[1] + index[1]) / 2 * (ch / video.videoHeight);
+        createParticle(midX, midY);
+      }
+    }
+    
+    prevDistance = distance;
+  }
+  
+  size += (targetSize - size) * 0.16;
+  
+  const msg = size > 2.2 ? "¡Corazón enorme de amor! 💖🔥" :
+              size < 1.1 ? "Abre tu manita... 🌸💗" :
+              "Siente el latido real ✨";
+  info.textContent = msg;
+  
+  requestAnimationFrame(detect);
+}
+
+async function main() {
+  info.textContent = "Abriendo cámara mágica... 💗";
+  await setupCamera();
+  await video.play();
+  
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  
+  info.textContent = "Cargando modelo realista... 🌹";
+  model = await handpose.load({ detectionConfidence: 0.65 });
+  
+  info.textContent = "¡Listo! Muévete y siente la magia ✋💞";
+  
+  detect();
+}
+
+main().catch(err => {
+  info.textContent = "¡Ups! " + err.message + " 😔";
+  console.error(err);
+});
+
+window.addEventListener('resize', () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
